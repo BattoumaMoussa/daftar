@@ -255,6 +255,7 @@ table.cmp tr.sec td{background:var(--acc2);color:var(--acc);font-weight:700;text
   <button data-tab="kids"><span class="i">👨‍👩‍👧</span>الأطفال</button>
   <button data-tab="cars"><span class="i">🚙</span>المركبات</button>
   <button data-tab="notes"><span class="i">📝</span>المذكرات</button>
+  <button data-tab="stats"><span class="i">📊</span>التحليلات</button>
 </nav>
 <div class="overlay" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -1416,7 +1417,7 @@ function renderFarm(){
 }
 
 /* ---------- modules ---------- */
-const MODS=[["plan","🗓️","المخطط والجدول"],["money","💰","المصاريف"],["water","💧","بيع الماء بالصهاريج"],["farm","🌾","المزرعة"],["kids","👨‍👩‍👧","الأطفال"],["cars","🚙","المركبات"],["notes","📝","المذكرات"]];
+const MODS=[["plan","🗓️","المخطط والجدول"],["money","💰","المصاريف"],["water","💧","بيع الماء بالصهاريج"],["farm","🌾","المزرعة"],["kids","👨‍👩‍👧","الأطفال"],["cars","🚙","المركبات"],["notes","📝","المذكرات"],["stats","📊","التحليلات"]];
 const MOD_DEFAULT={water:false};
 function modOn(k){ if(k==="today"||k==="programs") return true; const t=(settings().tabs)||{}; return k in t ? !!t[k] : (k in MOD_DEFAULT ? MOD_DEFAULT[k] : true); }
 function modulesCard(){
@@ -1605,12 +1606,99 @@ function streaks(list){
   }).join("")}<div class="small muted" style="margin-top:6px">المربع الممتلئ = برنامج مكتمل في ذلك اليوم</div></div>`;
 }
 
+/* ---------- analytics ---------- */
+const AN_P=[["6","6 أشهر"],["12","12 شهراً"],["y","هذه السنة"]];
+function anMonths(){ const cur=todayKey().slice(0,7); const p=UI.anP||"6"; let n=p==="y"? (+cur.slice(5,7)) : +p; const L=[]; for(let i=n-1;i>=0;i--) L.push(shiftMonth(cur,-i)); return L; }
+function anShortM(m){ const [y,mm]=m.split("-").map(Number); return new Intl.DateTimeFormat("ar-u-nu-latn",{month:"short"}).format(new Date(y,mm-1,1)); }
+function anCv(a,cur){ const v=toMain(+a||0,cur||"AED"); return v==null? null : v; }
+function anBars(months, series, cur){
+  const mx=Math.max(1,...months.map(m=>Math.max(...series.map(s=>s.v[m]||0))));
+  return `<div style="display:flex;align-items:flex-end;gap:4px;height:150px;padding:8px 2px 0;border-bottom:1px solid var(--line)">${months.map(m=>`<div style="flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%">${series.map(s=>{ const v=s.v[m]||0; return `<div title="${esc(s.n)}: ${esc(money(v,cur))}" style="width:${Math.max(4,Math.floor(60/series.length))}%;max-width:16px;height:${v?Math.max(3,v/mx*100):0}%;background:${s.c};border-radius:4px 4px 0 0"></div>`; }).join("")}</div>`).join("")}</div>
+  <div style="display:flex;gap:4px;padding:4px 2px 0">${months.map(m=>`<div class="small muted" style="flex:1;min-width:0;text-align:center;font-size:10px;overflow:hidden;white-space:nowrap">${anShortM(m)}</div>`).join("")}</div>
+  <div class="small muted" style="display:flex;gap:12px;justify-content:center;margin-top:6px">${series.map(s=>`<span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${s.c};vertical-align:middle"></span> ${esc(s.n)}</span>`).join("")}</div>`;
+}
+function anCats(obj, cur){
+  const L=Object.entries(obj).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]); if(!L.length) return ""; const mx=L[0][1], tot=L.reduce((s,x)=>s+x[1],0);
+  return L.map(([k,v])=>{ const c=catOf(k); return `<div class="catrow"><span class="nm">${c[1]} ${esc(c[2])}</span><div class="bar"><i style="width:${Math.max(3,v/mx*100)}%"></i></div><span class="v">${money(Math.round(v),cur)} <span class="muted">${Math.round(v/tot*100)}%</span></span></div>`; }).join("");
+}
+function anChange(a,b){ if(!b) return ""; const p=Math.round((a-b)/b*100); return `<span style="color:${p>0?"var(--warn)":"var(--acc)"};font-weight:700">${p>0?"▲":"▼"} ${Math.abs(p)}%</span>`; }
+function renderAnalytics(){
+  const main=settings().main||"AED", M=anMonths(), first=M[0], last=M[M.length-1], inP=d=>d&&d.slice(0,7)>=first&&d.slice(0,7)<=last;
+  const seg=`<div class="chips" style="margin-bottom:12px">${AN_P.map(([k,l])=>`<button class="chip ${(UI.anP||"6")===k?"on":""}" data-anp="${k}">${l}</button>`).join("")}</div>`;
+  let skipped=0, html="";
+  /* money */
+  const out={}, inc={}, cats={}; let tOut=0, tIn=0;
+  expenses().filter(e=>inP(e.date)).forEach(e=>{ const v=anCv(e.amount,e.cur); if(v==null){ skipped++; return; } const m=e.date.slice(0,7);
+    if(e.type==="in"){ inc[m]=(inc[m]||0)+v; tIn+=v; } else { out[m]=(out[m]||0)+v; tOut+=v; cats[e.cat]=(cats[e.cat]||0)+v; } });
+  const cm=todayKey().slice(0,7), pm=shiftMonth(cm,-1);
+  const allOut={}; expenses().filter(e=>e.type!=="in").forEach(e=>{ const v=anCv(e.amount,e.cur); if(v==null) return; const m=(e.date||"").slice(0,7); allOut[m]=(allOut[m]||0)+v; });
+  const dom=new Date().getDate(), dim=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate();
+  const avg=tOut/M.length;
+  html+=`<div class="msum"><div class="stat out"><b style="font-size:17px">${money(Math.round(tOut),main)}</b><span>المصروف</span></div><div class="stat"><b style="font-size:17px">${money(Math.round(tIn),main)}</b><span>الدخل</span></div></div>
+  <div class="card"><div class="kv"><span>الصافي</span><span style="font-weight:800;color:${tIn-tOut>=0?"var(--acc)":"var(--warn)"}">${money(Math.round(tIn-tOut),main)}</span>
+   <span>متوسط المصروف الشهري</span><span>${money(Math.round(avg),main)}</span>
+   <span>هذا الشهر حتى الآن</span><span>${money(Math.round(allOut[cm]||0),main)} ${dom<dim&&allOut[cm]?`<span class="small muted">(المتوقع ≈ ${money(Math.round((allOut[cm]||0)/dom*dim),main)})</span>`:""}</span>
+   <span>الشهر الماضي</span><span>${money(Math.round(allOut[pm]||0),main)} ${dom>=7?anChange((allOut[cm]||0)/dom*dim, allOut[pm]||0):""}</span></div></div>`;
+  if(modOn("money")){
+    html+=`<div class="sec-h"><h2>💰 المصاريف والدخل شهرياً</h2></div><div class="card">${tOut||tIn?anBars(M,[{n:"الدخل",c:"var(--acc)",v:inc},{n:"المصروف",c:"var(--warn)",v:out}],main):`<div class="empty">لا عمليات في هذه الفترة.</div>`}</div>`;
+    const cr=anCats(cats,main); if(cr) html+=`<div class="sec-h"><h2>أين يذهب المال؟</h2></div><div class="card">${cr}</div>`;
+  }
+  /* farm */
+  if(modOn("farm")){
+    const fc={}, fi={}, byP={}, byK={}; let fC=0, fI=0;
+    const addF=(d,cost,income,cur,parcel,kind)=>{ if(!inP(d)) return; const m=d.slice(0,7);
+      if(cost){ const v=anCv(cost,cur||"TND"); if(v==null){ skipped++; } else { fc[m]=(fc[m]||0)+v; fC+=v; if(parcel) byP[parcel]=(byP[parcel]||0)+v; if(kind) byK[kind]=(byK[kind]||0)+v; } }
+      if(income){ const v=anCv(income,cur||"TND"); if(v==null){ skipped++; } else { fi[m]=(fi[m]||0)+v; fI+=v; } } };
+    farmL().filter(l=>l.done!==false).forEach(l=>addF(l.date,l.cost,l.income,l.cur,l.parcel&&l.parcel!=="all"?l.parcel:"all",l.kind));
+    fevs().forEach(e=>addF(e.date,e.cost,e.income,e.cur,null,"reg"));
+    farmWL().filter(x=>x.kind==="pay").forEach(x=>addF(x.date,x.amount,0,x.cur,null,"wage"));
+    if(fC||fI){
+      const KL=Object.assign({},Object.fromEntries(Object.entries(FLOGK).map(([k,v])=>[k,v[0]+" "+v[1]])),{reg:"📋 السجلات (أشجار، ماشية…)",wage:"👷 أجور العمال"});
+      const mxK=Math.max(...Object.values(byK),1), mxP=Math.max(...Object.values(byP),1);
+      html+=`<div class="sec-h"><h2>🌾 المزرعة</h2></div>
+      <div class="msum"><div class="stat out"><b style="font-size:16px">${money(Math.round(fC),main)}</b><span>تكاليف</span></div><div class="stat"><b style="font-size:16px">${money(Math.round(fI),main)}</b><span>مداخيل</span></div></div>
+      <div class="card">${anBars(M,[{n:"المداخيل",c:"var(--acc)",v:fi},{n:"التكاليف",c:"var(--warn)",v:fc}],main)}</div>
+      <div class="card"><b>التكاليف حسب نوع العمل</b>${Object.entries(byK).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="catrow"><span class="nm" style="width:130px">${esc(KL[k]||k)}</span><div class="bar"><i style="width:${Math.max(3,v/mxK*100)}%"></i></div><span class="v">${money(Math.round(v),main)}</span></div>`).join("")}</div>
+      ${Object.keys(byP).length>1||(Object.keys(byP).length===1&&!byP.all)?`<div class="card"><b>التكاليف حسب القطعة</b>${Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{ const p=(S.data.farmp||{})[k]; const ha=p&&+p.area; return `<div class="catrow"><span class="nm" style="width:110px">${esc(pName(k))}</span><div class="bar"><i style="width:${Math.max(3,v/mxP*100)}%"></i></div><span class="v">${money(Math.round(v),main)}${ha?`<br><span class="muted" style="font-size:11px">${money(Math.round(v/ha),main)} / هـ</span>`:""}</span></div>`; }).join("")}</div>`:""}`;
+    }
+  }
+  /* water */
+  if(modOn("water") && Object.keys(S.data.wday||{}).length){
+    const wc=wCur(), wn={}, wm={}; let N=0, R=0; const per={};
+    Object.entries(S.data.wday||{}).forEach(([k,v])=>{ if(!inP(k)) return; const m=k.slice(0,7); const t=wTot((v||{}).c||{}); wn[m]=(wn[m]||0)+t.n; wm[m]=(wm[m]||0)+t.m; N+=t.n; R+=t.m;
+      Object.entries((v||{}).c||{}).forEach(([cid,o])=>{ wTypes().forEach(x=>{ const q=+o[x.id]||0; per[cid]=(per[cid]||0)+q*(+x.price||0); }); }); });
+    const names=Object.fromEntries(wCust(true).map(x=>[x.id,x.name])); const top=Object.entries(per).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    const days=Object.keys(S.data.wday||{}).filter(k=>inP(k)&&wTot((S.data.wday[k]||{}).c||{}).n>0).length;
+    if(N) html+=`<div class="sec-h"><h2>💧 بيع الماء</h2></div>
+    <div class="stats"><div class="stat"><b>${N}</b><span>صهريج</span></div><div class="stat"><b style="font-size:17px">${fmtN.format(Math.round(R))}</b><span>${CUR[wc]||wc}</span></div><div class="stat"><b>${days?fmtN.format(Math.round(N/days*10)/10):0}</b><span>صهريج / يوم عمل</span></div></div><div style="height:12px"></div>
+    <div class="card">${anBars(M,[{n:"المداخيل",c:"var(--acc)",v:wm}],wc)}</div>
+    ${top.length?`<div class="card"><b>أكبر الحرفاء</b>${top.map(([cid,v])=>`<div class="catrow"><span class="nm" style="width:120px">👤 ${esc(names[cid]||"(محذوف)")}</span><div class="bar"><i style="width:${Math.max(3,v/top[0][1]*100)}%"></i></div><span class="v">${money(Math.round(v),wc)}</span></div>`).join("")}</div>`:""}`;
+  }
+  /* cars */
+  if(modOn("cars")){
+    const V=vehicles(); const rows=V.map(v=>{ let c=0, f=0; vlogs(v.id).filter(l=>inP(l.date)&&l.cost>0).forEach(l=>{ const x=anCv(l.cost,l.cur); if(x==null){ skipped++; return; } if(l.kind==="fuel") f+=x; else c+=x; }); return {v,c,f}; }).filter(r=>r.c||r.f);
+    if(rows.length) html+=`<div class="sec-h"><h2>🚙 المركبات</h2></div><div class="card">${rows.map(r=>`<div class="logrow" data-veh="${r.v.id}"><span class="ic">🚗</span><div class="t"><b>${esc(r.v.name)}</b><div class="meta">صيانة وإصلاح ${money(Math.round(r.c),main)} · وقود ${money(Math.round(r.f),main)}</div></div><span class="c">${money(Math.round(r.c+r.f),main)}</span></div>`).join("")}</div>`;
+  }
+  /* tasks & routines: last 30 days */
+  const t=todayKey(), from=keyOf(addDays(new Date(),-29));
+  const T=tasks().filter(x=>x.date&&x.date>=from&&x.date<=t), Td=T.filter(x=>x.done).length;
+  const RT=routines().map(r=>{ let tot=0, dn=0; for(let i=0;i<30;i++){ const d=addDays(new Date(),-i), k=keyOf(d), wd=d.getDay(); if(r.days&&r.days.length&&!r.days.includes(wd)) continue; const n=(r.items||[]).length; tot+=n; dn+=Math.min(n,routineDone(r,k).length); } return {r,p:tot?Math.round(dn/tot*100):0}; });
+  if(T.length||RT.length){
+    html+=`<div class="sec-h"><h2>✅ الإنجاز (آخر 30 يوماً)</h2></div>
+    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${T.length?Math.round(Td/T.length*100):0}%</b><span>المهام (${Td} من ${T.length})</span></div><div class="stat"><b>${RT.length?Math.round(RT.reduce((s,x)=>s+x.p,0)/RT.length):0}%</b><span>البرامج</span></div></div><div style="height:12px"></div>
+    ${RT.length?`<div class="card">${RT.sort((a,b)=>b.p-a.p).map(x=>`<div class="catrow"><span class="nm" style="width:130px">${esc(x.r.icon||"🔁")} ${esc(x.r.name)}</span><div class="bar"><i style="width:${Math.max(2,x.p)}%"></i></div><span class="v">${x.p}%</span></div>`).join("")}</div>`:""}`;
+  }
+  if(skipped) html+=`<div class="card small" style="color:var(--warn)">${skipped} مبلغ بعملة أخرى لم يُحسب. حدّد سعر الصرف من «المصاريف».</div>`;
+  return headerHTML("التحليلات", `${monthLabel(first)}${first!==last?" – "+monthLabel(last):""} · بال${CUR[main]}`) + seg + html;
+}
+
 function render(){
   if(window.__dlocked) return;
   if(!modOn(UI.tab)) UI.tab="today";
   const app=$("#app"); const y=window.scrollY;
   const focusQ = document.activeElement && document.activeElement.id==="noteQ";
-  app.innerHTML = UI.tab==="today"?renderToday():UI.tab==="plan"?renderPlan():UI.tab==="notes"?renderNotes():UI.tab==="money"?renderMoney():UI.tab==="cars"?renderCars():UI.tab==="kids"?renderKids():UI.tab==="farm"?renderFarm():UI.tab==="water"?renderWater():renderPrograms();
+  app.innerHTML = UI.tab==="today"?renderToday():UI.tab==="plan"?renderPlan():UI.tab==="notes"?renderNotes():UI.tab==="money"?renderMoney():UI.tab==="cars"?renderCars():UI.tab==="kids"?renderKids():UI.tab==="farm"?renderFarm():UI.tab==="water"?renderWater():UI.tab==="stats"?renderAnalytics():renderPrograms();
+  fab.style.display = UI.tab==="stats"?"none":"";
   setSync();
   document.querySelectorAll("#tabs button").forEach(b=>{ b.classList.toggle("on",b.dataset.tab===UI.tab); b.hidden=!modOn(b.dataset.tab); });
   if(focusQ){ const i=$("#noteQ"); i.focus(); i.setSelectionRange(i.value.length,i.value.length); }
@@ -1796,6 +1884,7 @@ $("#app").addEventListener("click",e=>{
   if(b=g("[data-wl-pay]")){ editWlog(null,b.dataset.wlPay,"pay"); return; }
   if(b=g("[data-edit-wl]")){ editWlog(b.dataset.editWl); return; }
   if(b=g("[data-wk]")){ UI.tab="farm"; UI.fv="workers"; render(); return; }
+  if(b=g("[data-anp]")){ UI.anP=b.dataset.anp; render(); return; }
   if(b=g("[data-goto]")){ UI.tab=b.dataset.goto; window.scrollTo(0,0); render(); return; }
   if(b=g("[data-kid]")){ UI.tab="kids"; UI.kid=b.dataset.kid; window.scrollTo(0,0); render(); return; }
   if(g("#kidBack")){ UI.kid=null; render(); return; }
