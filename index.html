@@ -255,7 +255,7 @@ table.cmp tr.sec td{background:var(--acc2);color:var(--acc);font-weight:700;text
   <button data-tab="kids"><span class="i">👨‍👩‍👧</span>الأطفال</button>
   <button data-tab="cars"><span class="i">🚙</span>المركبات</button>
   <button data-tab="notes"><span class="i">📝</span>المذكرات</button>
-  <button data-tab="stats"><span class="i">📊</span>التحليلات</button>
+  <button data-tab="stats"><span class="i">📊</span>إحصاءات</button>
 </nav>
 <div class="overlay" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -1267,6 +1267,79 @@ function renderRemote(){
   <div class="card" style="opacity:.75"><b>⚡ التشغيل المباشر</b><p class="small muted" style="margin:6px 0 0">سيُفعّل بعد اختيار وحدة التحكم وتركيبها: تشغيل/إيقاف كل قطاع، وتشغيل المضخة، ورؤية حالة الري.</p></div>`;
 }
 
+/* ---------- farm tests & sensing ---------- */
+const TST_COMMON_TOP=(pl)=>[{k:"title",l:"النقطة / المكان",p:pl},{t:"row",f:[{k:"date",l:"التاريخ",t:"date"},{k:"parcel",l:"القطعة",t:"select",o:parcelOpts()}]}];
+const TST_COMMON_END=[{k:"point",l:"الإحداثيات (اختياري)",p:"33.xx, 10.xx"},{t:"row",f:[{k:"cost",l:"التكلفة",num:true},{k:"cur",l:"العملة",t:"chips",o:CUR2,d:"TND"}]},{k:"result",l:"الخلاصة / التوصية",t:"area"},{k:"notes",l:"ملاحظات / مكان ملف التقرير",t:"area"}];
+const TST={
+  water:{ic:"💧",l:"تحليل الماء",g:"water",f:()=>TST_COMMON_TOP("البئر / النقطة").concat([{k:"by",l:"المخبر",p:"اسم المخبر"},{k:"use",l:"الغرض",t:"chips",o:[["irr","ري"],["drink","شرب"],["animals","ماشية"]],d:"irr"},{t:"h",l:"النتائج"},
+    {t:"row",f:[{k:"sal",l:"الملوحة (غ/ل)",num:true},{k:"ec",l:"الناقلية EC (ميلي سيمنز/سم)",num:true}]},{t:"row",f:[{k:"ph",l:"الحموضة pH",num:true},{k:"temp",l:"الحرارة (°م)",num:true}]},
+    {t:"row",f:[{k:"no3",l:"النترات (ملغ/ل)",num:true},{k:"cl",l:"الكلور (ملغ/ل)",num:true}]},{t:"row",f:[{k:"na",l:"الصوديوم (ملغ/ل)",num:true},{k:"sar",l:"SAR",num:true}]},
+    {t:"row",f:[{k:"hard",l:"العسر الكلي",num:true},{k:"so4",l:"الكبريتات (ملغ/ل)",num:true}]}]).concat(TST_COMMON_END),
+    keys:[["sal","ملوحة","غ/ل"],["ec","EC",""],["ph","pH",""],["no3","نترات",""]]},
+  soil:{ic:"🟫",l:"تحليل التربة",g:"soil",f:()=>TST_COMMON_TOP("مثلاً: وسط القطعة الشمالية").concat([{t:"row",f:[{k:"by",l:"المخبر"},{k:"depth",l:"عمق العينة",p:"0–30 سم"}]},
+    {k:"texture",l:"القوام",t:"chips",o:[["sand","رملية"],["sandloam","رملية طميية"],["loam","طميية"],["clay","طينية"],["gypsum","جبسية"],["rocky","حصوية"]],d:""},{t:"h",l:"النتائج"},
+    {t:"row",f:[{k:"ph",l:"الحموضة pH",num:true},{k:"ec",l:"الناقلية EC",num:true}]},{t:"row",f:[{k:"om",l:"المادة العضوية %",num:true},{k:"caco3",l:"الكلس CaCO₃ %",num:true}]},
+    {t:"row",f:[{k:"n",l:"الآزوت N",num:true},{k:"p",l:"الفسفور P",num:true}]},{t:"row",f:[{k:"k",l:"البوتاسيوم K",num:true},{k:"gyp",l:"الجبس %",num:true}]}]).concat(TST_COMMON_END),
+    keys:[["ph","pH",""],["ec","EC",""],["om","مادة عضوية","%"],["caco3","كلس","%"]]},
+  dowse:{ic:"🪵",l:"الاستشعار بالعود",g:"sense",f:()=>TST_COMMON_TOP("اسم النقطة (نفس الاسم في كل الطرق للمقارنة)").concat([{k:"by",l:"المستشعِر (الشخص)"},{t:"h",l:"النتيجة"},
+    {k:"found",l:"هل وُجد ماء؟",t:"chips",o:[["yes","نعم"],["weak","ضعيف"],["no","لا"]],d:"yes"},{t:"row",f:[{k:"depth",l:"العمق المقدّر (م)",num:true},{k:"flow",l:"الصبيب المقدّر (م³/س)",num:true}]},
+    {k:"dir",l:"اتجاه العرق",p:"شمال–جنوب"},{k:"conf",l:"ثقتك في النتيجة",t:"chips",o:SC,numv:true}]).concat(TST_COMMON_END),
+    keys:[["depth","العمق","م"],["flow","الصبيب","م³/س"]]},
+  sev:{ic:"⚡",l:"الجس الكهربائي",g:"sense",f:()=>TST_COMMON_TOP("اسم النقطة (نفس الاسم في كل الطرق للمقارنة)").concat([{k:"by",l:"الشركة / المهندس"},{k:"method",l:"الطريقة",t:"chips",o:[["sev","SEV (جس عمودي)"],["ert","ERT (مقطع)"],["tdem","TDEM"]],d:"sev"},{t:"h",l:"النتيجة"},
+    {k:"found",l:"هل وُجد ماء؟",t:"chips",o:[["yes","نعم"],["weak","ضعيف"],["no","لا"]],d:"yes"},{t:"row",f:[{k:"depth",l:"عمق الطبقة المائية (م)",num:true},{k:"drill",l:"عمق الحفر الموصى به (م)",num:true}]},
+    {t:"row",f:[{k:"res",l:"المقاومة (أوم·م)",num:true},{k:"aquifer",l:"الطبقة",p:"رمل / حجر جيري"}]},{k:"conf",l:"ثقتك في النتيجة",t:"chips",o:SC,numv:true}]).concat(TST_COMMON_END),
+    keys:[["depth","الطبقة","م"],["drill","الحفر","م"],["res","مقاومة",""]]},
+  scan:{ic:"📡",l:"السكانر",g:"sense",f:()=>TST_COMMON_TOP("اسم النقطة (نفس الاسم في كل الطرق للمقارنة)").concat([{t:"row",f:[{k:"device",l:"الجهاز / الموديل"},{k:"by",l:"المشغّل"}]},{t:"h",l:"النتيجة"},
+    {k:"found",l:"هل وُجد ماء؟",t:"chips",o:[["yes","نعم"],["weak","ضعيف"],["no","لا"]],d:"yes"},{t:"row",f:[{k:"depth",l:"العمق المقروء (م)",num:true},{k:"flow",l:"الصبيب المقدّر (م³/س)",num:true}]},
+    {k:"conf",l:"ثقتك في النتيجة",t:"chips",o:SC,numv:true}]).concat(TST_COMMON_END),
+    keys:[["depth","العمق","م"],["flow","الصبيب","م³/س"]]},
+  other:{ic:"🔬",l:"تحليل آخر",g:"other",f:()=>TST_COMMON_TOP("مثلاً: أوراق الزيتون").concat([{t:"row",f:[{k:"what",l:"نوع التحليل",p:"أوراق / علف / زيت / سماد"},{k:"by",l:"المخبر"}]},{k:"values",l:"النتائج",t:"area",p:"اكتب القيم كما في التقرير"}]).concat(TST_COMMON_END),keys:[]}
+};
+const TST_G=[["all","الكل"],["water","💧 الماء"],["soil","🟫 التربة"],["sense","🔎 البحث عن الماء"],["other","🔬 أخرى"]];
+const FOUND={yes:["✅","وُجد ماء"],weak:["🟡","ضعيف"],no:["❌","لا ماء"]};
+function salClass(t){ let g=+t.sal; if(!(g>0) && +t.ec>0) g=+t.ec*0.64; if(!(g>0)) return null;
+  return g<1?["ممتازة","",g]:g<2?["جيدة","",g]:g<3?["مقبولة للري بحذر","warn",g]:g<5?["مالحة: لأصناف متحمّلة","warn",g]:["مرتفعة جداً","bad",g]; }
+function phClass(v){ v=+v; if(!(v>0)) return null; return v<6.5?"حامضية":v<=7.5?"متعادلة":v<=8.5?"قلوية خفيفة":"قلوية"; }
+const tests=()=>fitems("test").sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.created||0)-(a.created||0));
+function editTest(id,kind){
+  const x=id?S.data.fitem[id]:{sec:"test",kind,date:todayKey()}; const K=TST[x.kind]||TST.other;
+  formSheet({title:(id?"":"إضافة: ")+K.ic+" "+K.l, fields:K.f().concat(id?[]:[{k:"toExp",l:"سجّل التكلفة في المصاريف (المزرعة)",t:"check",d:true}]), obj:x, required:"title",
+    onDelete:id?()=>confirmSheet("حذف هذا السجل؟",()=>del("fitem",id)):null,
+    onSave:o=>{ const toExp=o.toExp; delete o.toExp; put("fitem",id||uid(),Object.assign({},x,o,{sec:"test",kind:x.kind,created:x.created||Date.now()}));
+      if(!id&&toExp&&o.cost>0) put("expenses",uid(),{type:"out",amount:o.cost,cur:o.cur||"TND",cat:"farm",date:o.date||todayKey(),note:K.l+": "+o.title,created:Date.now()}); }});
+}
+function pickTest(){
+  openSheet(`<h2>ماذا تريد أن تسجّل؟</h2><div class="catgrid">${Object.entries(TST).map(([k,v])=>`<button class="chip" data-pt="${k}" style="padding:12px 4px">${v.ic}<br>${v.l}</button>`).join("")}</div><div class="actions"><span></span><button class="btn ghost" id="ptX">إلغاء</button></div>`);
+  $("#ptX").onclick=closeSheet; $("#sheet").querySelectorAll("[data-pt]").forEach(b=>b.onclick=()=>{ closeSheet(); editTest(null,b.dataset.pt); });
+}
+function testCard(t){
+  const K=TST[t.kind]||TST.other; const pills=[];
+  if(t.found&&FOUND[t.found]) pills.push(`<span class="pill ${t.found==="no"?"bad":t.found==="weak"?"warn":""}">${FOUND[t.found].join(" ")}</span>`);
+  K.keys.forEach(([k,l,u])=>{ if(t[k]!=null&&t[k]!=="") pills.push(`<span class="pill">${l} ${fmtN.format(t[k])}${u?" "+u:""}</span>`); });
+  if(t.kind==="water"){ const s=salClass(t); if(s) pills.push(`<span class="pill ${s[1]}">الملوحة: ${s[0]}</span>`); }
+  if(t.kind==="soil"){ const p=phClass(t.ph); if(p) pills.push(`<span class="pill">${p}</span>`); if(t.texture){ const o=TST.soil.f().find(f=>f.k==="texture").o.find(q=>q[0]===t.texture); if(o) pills.push(`<span class="pill">${o[1]}</span>`); } }
+  if(t.conf) pills.push(`<span class="stars" style="font-size:13px">${stars(+t.conf)}</span>`);
+  const meta=[t.date&&fmtShort.format(parseKey(t.date)), t.parcel&&pName(t.parcel), t.by, t.device, t.what, t.cost&&money(t.cost,t.cur||"TND")].filter(Boolean).join(" · ");
+  return `<div class="card" data-edit-test="${t.id}" style="cursor:pointer"><div class="vcard"><span class="ic">${K.ic}</span><div class="t"><b>${esc(t.title)}</b><span class="small muted">${esc(K.l)}${meta?" · "+esc(meta):""}</span></div></div>
+   ${pills.length?`<div class="pills">${pills.join("")}</div>`:""}${t.result?`<div class="small" style="margin-top:8px;white-space:pre-wrap;line-height:1.7;color:var(--acc)">👉 ${esc(t.result)}</div>`:""}${t.values?`<div class="small" style="margin-top:6px;white-space:pre-wrap;line-height:1.7">${esc(t.values)}</div>`:""}</div>`;
+}
+function renderTests(){
+  const all=tests(), g=UI.tg||"all", L=all.filter(t=>g==="all"||(TST[t.kind]||TST.other).g===g);
+  const cnt=k=>all.filter(t=>(TST[t.kind]||TST.other).g===k).length;
+  // comparison by point for water search
+  const pts={}; all.filter(t=>["dowse","sev","scan","water"].includes(t.kind)).forEach(t=>{ const k=(t.title||"").trim(); if(k) (pts[k]=pts[k]||[]).push(t); });
+  const cmp=Object.entries(pts).filter(([k,v])=>v.length>1||v.some(t=>t.kind!=="water"));
+  const cmpHTML=cmp.length&&(g==="all"||g==="sense")?`<div class="sec-h"><h2>📍 مقارنة النقاط</h2></div><div class="small muted" style="margin:-4px 4px 8px">كل الطرق التي جرّبتها في نفس النقطة، لترى هل تتفق النتائج</div>
+   ${cmp.map(([k,v])=>{ const dp=v.map(t=>+t.depth).filter(x=>x>0); const ok=v.filter(t=>t.found==="yes").length, no=v.filter(t=>t.found==="no").length; const s=v.filter(t=>t.kind==="water").map(salClass).filter(Boolean)[0];
+     return `<div class="card"><b>📍 ${esc(k)}</b><div class="pills">${ok?`<span class="pill">✅ ${ok}</span>`:""}${no?`<span class="pill bad">❌ ${no}</span>`:""}${dp.length?`<span class="pill">العمق ${dp.length>1?fmtN.format(Math.min(...dp))+"–"+fmtN.format(Math.max(...dp)):fmtN.format(dp[0])} م</span>`:""}${s?`<span class="pill ${s[1]}">ملوحة ${fmtN.format(Math.round(s[2]*10)/10)} غ/ل</span>`:""}</div>
+     <div style="margin-top:6px">${v.map(t=>{ const K=TST[t.kind]; return `<div class="logrow" data-edit-test="${t.id}"><span class="ic">${K.ic}</span><div class="t"><b>${K.l}</b><div class="meta">${esc([t.date&&fmtShort.format(parseKey(t.date)), t.by].filter(Boolean).join(" · "))}</div></div><span class="c">${t.found?FOUND[t.found][0]+" ":""}${+t.depth>0?fmtN.format(t.depth)+" م":t.kind==="water"&&s?fmtN.format(Math.round(s[2]*10)/10)+" غ/ل":""}</span></div>`; }).join("")}</div></div>`; }).join("")}`:"";
+  return `<div class="chips" style="margin-bottom:12px">${TST_G.map(([k,l])=>`<button class="chip ${g===k?"on":""}" data-tg="${k}">${l}${k!=="all"&&cnt(k)?" ("+cnt(k)+")":""}</button>`).join("")}</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${Object.entries(TST).filter(([k,v])=>g==="all"||v.g===g).map(([k,v])=>`<button class="btn ghost sm" data-new-test="${k}">+ ${v.ic} ${v.l}</button>`).join("")}</div>
+   ${cmpHTML}
+   ${L.length?`<div class="sec-h"><h2>السجلات (${L.length})</h2></div>`+L.map(testCard).join(""):`<div class="card empty">سجّل هنا تحاليل الماء والتربة، ونتائج البحث عن الماء بالعود والجس الكهربائي والسكانر.<br><br>اكتب <b>نفس اسم النقطة</b> في كل طريقة، فتظهر لك مقارنة النتائج في نفس المكان.</div>`}
+   <div class="small muted" style="margin:4px 4px 12px">تصنيف الملوحة تقريبي للري فقط؛ اعتمد على تفسير المخبر.</div>`;
+}
+
 function farmHeader(){
   const st=settings();
   return headerHTML(esc(st.farmName||"المزرعة"), `${st.farmPlace?esc(st.farmPlace)+" ":""}<button class="icon-btn" id="farmName" style="font-size:13px;color:var(--acc);padding:2px 4px">✎ ${st.farmName?"تعديل":"اسم المزرعة ومكانها"}</button>`);
@@ -1363,9 +1436,10 @@ function renderMap(){
 }
 
 function renderFarm(){
-  const NAV=[["sum","📊 ملخص"],["parcels","🗺️ القطع"],["map","🛰️ الخريطة"],["log","📋 السجل"],["well","🚰 البئر"],["remote","📡 التحكم عن بعد"]].concat(Object.entries(FSEC).map(([k,v])=>[k,v.ic+" "+v.l])).concat([["workers","👷 العمال"]]);
+  const NAV=[["sum","📊 ملخص"],["parcels","🗺️ القطع"],["map","🛰️ الخريطة"],["log","📋 السجل"],["well","🚰 البئر"],["tests","🔬 التحاليل والاستشعار"],["remote","📡 التحكم عن بعد"]].concat(Object.entries(FSEC).map(([k,v])=>[k,v.ic+" "+v.l])).concat([["workers","👷 العمال"]]);
   const seg=`<div class="fnav" id="fnav">${NAV.map(([k,l])=>`<button class="chip ${UI.fv===k?"on":""}" data-fv="${k}">${l}</button>`).join("")}</div>`;
   if(UI.fv==="well") return farmHeader() + seg + renderWell();
+  if(UI.fv==="tests") return farmHeader() + seg + renderTests();
   if(UI.fv==="map") return farmHeader() + seg + renderMap();
   if(UI.fv==="remote") return farmHeader() + seg + renderRemote();
   if(FSEC[UI.fv]) return farmHeader() + seg + (UI.fitem && S.data.fitem[UI.fitem] ? renderFItem(UI.fitem) : renderFSec(UI.fv));
@@ -1417,8 +1491,8 @@ function renderFarm(){
 }
 
 /* ---------- modules ---------- */
-const MODS=[["plan","🗓️","المخطط والجدول"],["money","💰","المصاريف"],["water","💧","بيع الماء بالصهاريج"],["farm","🌾","المزرعة"],["kids","👨‍👩‍👧","الأطفال"],["cars","🚙","المركبات"],["notes","📝","المذكرات"],["stats","📊","التحليلات"]];
-const MOD_DEFAULT={water:false};
+const MODS=[["plan","🗓️","المخطط والجدول"],["money","💰","المصاريف"],["water","💧","بيع الماء بالصهاريج"],["farm","🌾","المزرعة"],["kids","👨‍👩‍👧","الأطفال"],["cars","🚙","المركبات"],["notes","📝","المذكرات"],["stats","📊","إحصاءات المال والإنجاز"]];
+const MOD_DEFAULT={water:false,stats:false};
 function modOn(k){ if(k==="today"||k==="programs") return true; const t=(settings().tabs)||{}; return k in t ? !!t[k] : (k in MOD_DEFAULT ? MOD_DEFAULT[k] : true); }
 function modulesCard(){
   const act=$("#sheet .actions"); if(!act) return;
@@ -1689,7 +1763,7 @@ function renderAnalytics(){
     ${RT.length?`<div class="card">${RT.sort((a,b)=>b.p-a.p).map(x=>`<div class="catrow"><span class="nm" style="width:130px">${esc(x.r.icon||"🔁")} ${esc(x.r.name)}</span><div class="bar"><i style="width:${Math.max(2,x.p)}%"></i></div><span class="v">${x.p}%</span></div>`).join("")}</div>`:""}`;
   }
   if(skipped) html+=`<div class="card small" style="color:var(--warn)">${skipped} مبلغ بعملة أخرى لم يُحسب. حدّد سعر الصرف من «المصاريف».</div>`;
-  return headerHTML("التحليلات", `${monthLabel(first)}${first!==last?" – "+monthLabel(last):""} · بال${CUR[main]}`) + seg + html;
+  return headerHTML("الإحصاءات", `${monthLabel(first)}${first!==last?" – "+monthLabel(last):""} · بال${CUR[main]}`) + seg + html;
 }
 
 function render(){
@@ -1805,7 +1879,7 @@ function addSamples(){
 /* ---------- events ---------- */
 $("#tabs").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(UI.tab==="cars" && b.dataset.tab==="cars") UI.veh=null; if(UI.tab==="kids" && b.dataset.tab==="kids") UI.kid=null; UI.tab=b.dataset.tab; if(UI.tab==="plan") UI.sel=UI.sel||todayKey(); window.scrollTo(0,0); render(); };
 fab.onclick=()=>{ if(UI.tab==="water"){ if(UI.wv==="debt") editWDebt(); else if(UI.wv==="set") editWCust("new"); else { editExpense(); setTimeout(()=>{ const c=$("#xC [data-c=water]"); if(c) c.click(); },30); } return; }
-  if(UI.tab==="farm"){ if(UI.fv==="parcels") editParcel(); else if(UI.fv==="workers") editWorker(); else if(UI.fv==="well") editWread(); else if(UI.fv==="remote") editRItem("rzone"); else if(FSEC[UI.fv]){ if(UI.fitem&&S.data.fitem[UI.fitem]) editFev(null,UI.fitem); else editFItem(UI.fv); } else editFlog(); return; }
+  if(UI.tab==="farm"){ if(UI.fv==="parcels") editParcel(); else if(UI.fv==="workers") editWorker(); else if(UI.fv==="well") editWread(); else if(UI.fv==="tests") pickTest(); else if(UI.fv==="remote") editRItem("rzone"); else if(FSEC[UI.fv]){ if(UI.fitem&&S.data.fitem[UI.fitem]) editFev(null,UI.fitem); else editFItem(UI.fv); } else editFlog(); return; }
   if(UI.tab==="kids"){ if(UI.kid && S.data.kids[UI.kid]){ if(UI.kv==="info") editKid(UI.kid); else pickKrec(UI.kid, UI.kv); } else editKid(); return; }
   if(UI.tab==="cars"){ if(UI.vv==="cmp") editCand(); else if(UI.vv==="mods") editMod(); else if(UI.veh && S.data.vehicles[UI.veh]) editLog(null,UI.veh); else editVehicle(); return; }
   if(UI.tab==="notes") editNote(); else if(UI.tab==="programs") editRoutine(); else if(UI.tab==="money") editExpense();
@@ -1884,6 +1958,9 @@ $("#app").addEventListener("click",e=>{
   if(b=g("[data-wl-pay]")){ editWlog(null,b.dataset.wlPay,"pay"); return; }
   if(b=g("[data-edit-wl]")){ editWlog(b.dataset.editWl); return; }
   if(b=g("[data-wk]")){ UI.tab="farm"; UI.fv="workers"; render(); return; }
+  if(b=g("[data-tg]")){ UI.tg=b.dataset.tg; render(); return; }
+  if(b=g("[data-new-test]")){ editTest(null,b.dataset.newTest); return; }
+  if(b=g("[data-edit-test]")){ editTest(b.dataset.editTest); return; }
   if(b=g("[data-anp]")){ UI.anP=b.dataset.anp; render(); return; }
   if(b=g("[data-goto]")){ UI.tab=b.dataset.goto; window.scrollTo(0,0); render(); return; }
   if(b=g("[data-kid]")){ UI.tab="kids"; UI.kid=b.dataset.kid; window.scrollTo(0,0); render(); return; }
